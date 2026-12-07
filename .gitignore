@@ -1,0 +1,15 @@
+# Build output
+bin/
+obj/
+publish/
+
+# IDE / user files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS noise
+Thumbs.db
+desktop.ini
