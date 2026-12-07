@@ -39,3 +39,7 @@ wrappers add. It waits for the game process to exit and reports the exit code.
 | `MainWindow.xaml.cs` | Runtime discovery, launch/monitor, config persistence |
 | `Assets/` | Embedded fallback artwork and icon |
 | `build.cmd` | Publish script |
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
