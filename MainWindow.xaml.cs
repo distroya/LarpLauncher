@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace LarpLauncher;
 
@@ -25,7 +26,51 @@ public partial class MainWindow : Window
         LoadOptionalBackground();
         LoadSavedRuntimePath();
         _runtimeRoot = FindRuntime();
+        GpuText.Text = GetGpuName();
         ShowRuntimeInfo();
+    }
+
+    private static string GetGpuName()
+    {
+        try
+        {
+            const string classKey = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+            using var key = Registry.LocalMachine.OpenSubKey(classKey);
+            if (key is null)
+                return "GPU não identificada";
+
+            var names = new List<string>();
+            foreach (var name in key.GetSubKeyNames())
+            {
+                if (name.Length != 4 || !name.All(char.IsDigit))
+                    continue;
+
+                try
+                {
+                    using var subKey = key.OpenSubKey(name);
+                    if (subKey?.GetValue("DriverDesc") is string description &&
+                        !string.IsNullOrWhiteSpace(description))
+                    {
+                        names.Add(description);
+                    }
+                }
+                catch
+                {
+                    // Algumas subchaves restringem leitura; ignora e segue.
+                }
+            }
+
+            var preferred = names.FirstOrDefault(name => name!.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
+                ?? names.FirstOrDefault(name => name!.Contains("Radeon", StringComparison.OrdinalIgnoreCase))
+                ?? names.FirstOrDefault(name => name!.Contains("Intel", StringComparison.OrdinalIgnoreCase))
+                ?? names.FirstOrDefault();
+
+            return preferred ?? "GPU não identificada";
+        }
+        catch
+        {
+            return "GPU não identificada";
+        }
     }
 
     private void LoadSavedRuntimePath()
@@ -128,6 +173,7 @@ public partial class MainWindow : Window
                 File.Delete(logPath);
             File.WriteAllText(scriptPath, script);
 
+            SetNvProfileResult(null);
             NvProfileStatusText.Text = "Aguardando permissão de administrador…";
             SetNvProfileButtons(false);
 
@@ -150,21 +196,25 @@ public partial class MainWindow : Window
 
             if (exitCode == 0)
             {
+                SetNvProfileResult(true);
                 NvProfileStatusText.Text = $"Shader heap aplicado: {mb} MiB." +
                     (string.IsNullOrWhiteSpace(output) ? "" : $" {output}");
             }
             else
             {
+                SetNvProfileResult(false);
                 NvProfileStatusText.Text = $"Falhou (código {exitCode})." +
                     (string.IsNullOrWhiteSpace(output) ? "" : $" {output}");
             }
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
+            SetNvProfileResult(false);
             NvProfileStatusText.Text = "Cancelado: permissão de administrador não concedida.";
         }
         catch (Exception ex)
         {
+            SetNvProfileResult(false);
             NvProfileStatusText.Text = $"Falha ao aplicar: {ex.Message}";
         }
         finally
@@ -178,6 +228,21 @@ public partial class MainWindow : Window
     {
         NvProfile1024Button.IsEnabled = enabled;
         NvProfile2048Button.IsEnabled = enabled;
+    }
+
+    private void SetNvProfileResult(bool? success)
+    {
+        if (success is null)
+        {
+            NvProfileResult.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        NvProfileResult.Visibility = Visibility.Visible;
+        NvProfileResultText.Text = success.Value ? "Success" : "Fail";
+        NvProfileResultDot.Fill = new SolidColorBrush(success.Value
+            ? System.Windows.Media.Color.FromRgb(0x5E, 0xD4, 0x7A)
+            : System.Windows.Media.Color.FromRgb(0xE0, 0x6C, 0x5F));
     }
 
     private void LoadOptionalBackground()
