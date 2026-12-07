@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -94,6 +95,89 @@ public partial class MainWindow : Window
     {
         if (e.Source == sender)
             SettingsOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private async void NvProfile1024_Click(object sender, RoutedEventArgs e) => await ApplyNvProfileAsync(1024);
+
+    private async void NvProfile2048_Click(object sender, RoutedEventArgs e) => await ApplyNvProfileAsync(2048);
+
+    private async Task ApplyNvProfileAsync(int mb)
+    {
+        if (_runtimeRoot is null)
+        {
+            NvProfileStatusText.Text = "Runtime não encontrado. Selecione a pasta do Larp.";
+            return;
+        }
+
+        var larpExe = Path.Combine(_runtimeRoot, "bin", "larp.exe");
+        if (!File.Exists(larpExe))
+        {
+            NvProfileStatusText.Text = "bin\\larp.exe não encontrado nessa pasta.";
+            return;
+        }
+
+        var logPath = Path.Combine(Path.GetTempPath(), "larp-nv-profile.log");
+        var scriptPath = Path.Combine(Path.GetTempPath(), "larp-nv-profile.ps1");
+        var script = "$ErrorActionPreference = 'Stop'\r\n" +
+                     $"& '{larpExe.Replace("'", "''")}' nv-profile --mb {mb} *>&1 | Out-File -FilePath '{logPath.Replace("'", "''")}' -Encoding utf8\r\n" +
+                     "exit $LASTEXITCODE\r\n";
+
+        try
+        {
+            if (File.Exists(logPath))
+                File.Delete(logPath);
+            File.WriteAllText(scriptPath, script);
+
+            NvProfileStatusText.Text = "Aguardando permissão de administrador…";
+            SetNvProfileButtons(false);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+                WorkingDirectory = _runtimeRoot,
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Não foi possível iniciar o PowerShell elevado.");
+
+            await process.WaitForExitAsync();
+            var exitCode = process.ExitCode;
+            var output = File.Exists(logPath) ? File.ReadAllText(logPath).Trim() : "";
+
+            if (exitCode == 0)
+            {
+                NvProfileStatusText.Text = $"Shader heap aplicado: {mb} MiB." +
+                    (string.IsNullOrWhiteSpace(output) ? "" : $" {output}");
+            }
+            else
+            {
+                NvProfileStatusText.Text = $"Falhou (código {exitCode})." +
+                    (string.IsNullOrWhiteSpace(output) ? "" : $" {output}");
+            }
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            NvProfileStatusText.Text = "Cancelado: permissão de administrador não concedida.";
+        }
+        catch (Exception ex)
+        {
+            NvProfileStatusText.Text = $"Falha ao aplicar: {ex.Message}";
+        }
+        finally
+        {
+            SetNvProfileButtons(true);
+            try { File.Delete(scriptPath); } catch { }
+        }
+    }
+
+    private void SetNvProfileButtons(bool enabled)
+    {
+        NvProfile1024Button.IsEnabled = enabled;
+        NvProfile2048Button.IsEnabled = enabled;
     }
 
     private void LoadOptionalBackground()

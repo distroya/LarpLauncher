@@ -389,6 +389,42 @@
                                     FontSize="12"
                                     Click="Browse_Click" />
                         </StackPanel>
+
+                        <TextBlock Margin="0,28,0,10"
+                                   Text="Shader heap (NVIDIA)"
+                                   Foreground="#E7E5DF"
+                                   FontSize="12"
+                                   FontWeight="Medium" />
+
+                        <TextBlock Text="Aplica nv-profile ao larp.exe. O Windows vai pedir permissão de administrador (UAC)."
+                                   Foreground="#A6A5A0"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,12" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="NvProfile1024Button"
+                                    Content="8–10 GB · 1024 MiB"
+                                    Width="190"
+                                    Height="36"
+                                    Style="{StaticResource PlayButton}"
+                                    FontSize="12"
+                                    Click="NvProfile1024_Click" />
+                            <Button x:Name="NvProfile2048Button"
+                                    Content="12 GB+ · 2048 MiB"
+                                    Width="190"
+                                    Height="36"
+                                    Margin="10,0,0,0"
+                                    Style="{StaticResource PlayButton}"
+                                    FontSize="12"
+                                    Click="NvProfile2048_Click" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="NvProfileStatusText"
+                                   Margin="0,10,0,0"
+                                   Foreground="#A6A5A0"
+                                   FontSize="11"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </Grid>
